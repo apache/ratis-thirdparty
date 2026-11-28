@@ -195,6 +195,126 @@
                 </relocation>
               </relocations>
               <filters>
+                <!-- Drop per-dependency metadata which overlaps across jars and is meaningless after shading.
+                     Not using *:* so that the MANIFEST/LICENSE/NOTICE of this project are kept. -->
+                <filter>
+                  <artifact>com.google.android:*</artifact>
+                  <excludes>
+                    <exclude>META-INF/MANIFEST.MF</exclude>
+                  </excludes>
+                </filter>
+                <filter>
+                  <artifact>com.google.code.gson:*</artifact>
+                  <excludes>
+                    <exclude>META-INF/MANIFEST.MF</exclude>
+                    <exclude>META-INF/maven/**</exclude>
+                    <exclude>META-INF/versions/*/module-info.class</exclude>
+                    <exclude>module-info.class</exclude>
+                    <exclude>module-info.java</exclude>
+                  </excludes>
+                </filter>
+                <filter>
+                  <artifact>com.google.guava:*</artifact>
+                  <excludes>
+                    <!-- Apache License 2.0, same as META-INF/LICENSE of this project -->
+                    <exclude>META-INF/LICENSE</exclude>
+                    <exclude>META-INF/MANIFEST.MF</exclude>
+                    <exclude>META-INF/maven/**</exclude>
+                    <exclude>META-INF/versions/*/module-info.class</exclude>
+                    <exclude>module-info.class</exclude>
+                    <exclude>module-info.java</exclude>
+                  </excludes>
+                </filter>
+                <filter>
+                  <artifact>com.google.protobuf:*</artifact>
+                  <excludes>
+                    <exclude>META-INF/MANIFEST.MF</exclude>
+                    <exclude>META-INF/maven/**</exclude>
+                  </excludes>
+                </filter>
+                <filter>
+                  <!-- protobuf-java-util-sources.jar re-bundles the protobuf-java sources -->
+                  <artifact>com.google.protobuf:protobuf-java-util</artifact>
+                  <excludes>
+                    <exclude>com/google/protobuf/*.java</exclude>
+                    <exclude>com/google/protobuf/compiler/*.java</exclude>
+                  </excludes>
+                </filter>
+                <filter>
+                  <artifact>io.dropwizard.metrics:*</artifact>
+                  <excludes>
+                    <exclude>META-INF/MANIFEST.MF</exclude>
+                    <exclude>META-INF/maven/**</exclude>
+                  </excludes>
+                </filter>
+                <filter>
+                  <artifact>io.grpc:*</artifact>
+                  <excludes>
+                    <exclude>META-INF/MANIFEST.MF</exclude>
+                    <exclude>META-INF/maven/**</exclude>
+                  </excludes>
+                </filter>
+                <filter>
+                  <artifact>io.netty:*</artifact>
+                  <excludes>
+                    <exclude>META-INF/MANIFEST.MF</exclude>
+                    <exclude>META-INF/maven/**</exclude>
+                    <exclude>META-INF/versions/*/module-info.class</exclude>
+                    <exclude>module-info.class</exclude>
+                    <exclude>module-info.yml</exclude>
+                  </excludes>
+                </filter>
+                <filter>
+                  <artifact>io.perfmark:*</artifact>
+                  <excludes>
+                    <exclude>META-INF/MANIFEST.MF</exclude>
+                    <exclude>META-INF/maven/**</exclude>
+                  </excludes>
+                </filter>
+                <filter>
+                  <artifact>org.jspecify:*</artifact>
+                  <excludes>
+                    <exclude>META-INF/MANIFEST.MF</exclude>
+                    <exclude>META-INF/maven/**</exclude>
+                    <exclude>META-INF/versions/*/module-info.class</exclude>
+                    <exclude>module-info.class</exclude>
+                    <exclude>module-info.java</exclude>
+                  </excludes>
+                </filter>
+                <!-- The netty-tcnative-boringssl-static classifier jars contain identical license files;
+                     keep the copy from linux-x86_64 only. -->
+                <filter>
+                  <artifact>io.netty:netty-tcnative-boringssl-static:jar:linux-aarch_64</artifact>
+                  <excludes>
+                    <exclude>META-INF/LICENSE.txt</exclude>
+                    <exclude>META-INF/NOTICE.txt</exclude>
+                    <exclude>META-INF/license/**</exclude>
+                  </excludes>
+                </filter>
+                <filter>
+                  <artifact>io.netty:netty-tcnative-boringssl-static:jar:osx-aarch_64</artifact>
+                  <excludes>
+                    <exclude>META-INF/LICENSE.txt</exclude>
+                    <exclude>META-INF/NOTICE.txt</exclude>
+                    <exclude>META-INF/license/**</exclude>
+                  </excludes>
+                </filter>
+                <filter>
+                  <artifact>io.netty:netty-tcnative-boringssl-static:jar:osx-x86_64</artifact>
+                  <excludes>
+                    <exclude>META-INF/LICENSE.txt</exclude>
+                    <exclude>META-INF/NOTICE.txt</exclude>
+                    <exclude>META-INF/license/**</exclude>
+                  </excludes>
+                </filter>
+                <filter>
+                  <artifact>io.netty:netty-tcnative-boringssl-static:jar:windows-x86_64</artifact>
+                  <excludes>
+                    <exclude>META-INF/LICENSE.txt</exclude>
+                    <exclude>META-INF/NOTICE.txt</exclude>
+                    <exclude>META-INF/license/**</exclude>
+                  </excludes>
+                </filter>
                 <!-- Filter unshaded netty_tcnative libs -->
                 <filter>
                   <artifact>io.netty:netty-tcnative-boringssl-static</artifact>
@@ -231,6 +351,8 @@
                 <excludes>
                   <!-- Remove transitive stuff we don't need coming from google deps -->
                   <exclude>com.google.code.findbugs:jsr305</exclude>
+                  <!-- An empty placeholder jar (9999.0-empty-to-avoid-conflict-with-guava) -->
+                  <exclude>com.google.guava:listenablefuture</exclude>
                   <exclude>com.google.errorprone:error_prone_annotations</exclude>
                   <exclude>com.google.j2objc:j2objc-annotations</exclude>
                   <!-- Transitive stuff we don't need from netty -->
@@ -248,6 +370,9 @@
                 <!-- There are transformers for LICENSE and NOTICE, but none of our dependencies have proper upstream
                      L&N files, so we can just manage it ourselves with less pain and more correctness. -->
                 <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer" />
+                <transformer implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer">
+                  <resource>META-INF/io.netty.versions.properties</resource>
+                </transformer>
               </transformers>
             </configuration>
           </execution>
