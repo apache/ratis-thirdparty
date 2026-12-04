@@ -24,12 +24,9 @@ cd "$DIR/../.." || exit 1
 : "${RATISVERSION:="0.0.1"}"
 : "${RC:="ci-test"}"
 : "${STAGING_REPO_DIR:="/tmp/ratis.staging-repo"}"
-: "${SVNDISTDIR:="/tmp/ratis.svn"}"
 : "${USERID:="ratis-ci-not-for-release"}"
 
 MVN_REPO_DIR="${HOME}/.m2/repository"
-
-mkdir -p "${SVNDISTDIR}"
 
 if [[ -z "${CODESIGNINGKEY:-}" ]]; then
   gpg --batch --passphrase '' --pinentry-mode loopback --quick-generate-key "${USERID}" rsa4096 default 1d
@@ -39,11 +36,10 @@ fi
 git config user.email || git config user.email 'test@example.com'
 git config user.name || git config user.name 'Test User'
 
-export CODESIGNINGKEY MVN_REPO_DIR RATISVERSION RC SVNDISTDIR
+export CODESIGNINGKEY MVN_REPO_DIR RATISVERSION RC
 
 export MAVEN_ARGS="--batch-mode"
 
 dev-support/make_rc.sh 1-prepare-src
 dev-support/make_rc.sh 2-verify-bin
 dev-support/make_rc.sh 3-publish-mvn -DaltDeploymentRepository="local::file://${STAGING_REPO_DIR}"
-dev-support/make_rc.sh 4-assembly
