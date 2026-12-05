@@ -63,16 +63,21 @@ if [[ -z "${CODESIGNINGKEY:-}" ]]; then
   exit 1
 fi
 
+git_repo=ratis-thirdparty
+atr_project=ratis-thirdparty
+expected_name="Apache Ratis Thirdparty"
+svn_dir=ratis/thirdparty
+
 # Check project name
 projectname=$(mvnGet project.name)
-if [ "${projectname}" = "Apache Ratis Thirdparty" ]; then
+if [[ "${projectname}" == "${expected_name}" ]]; then
   echo
   echo "Prepare release artifacts for $projectname ${RATISVERSION}-${RC}"
   echo
 else
   echo "Unexpected project name \"${projectname}\"."
   echo
-  echo "Please run this script ($0) in the root directory of Apache Ratis Thirdparty."
+  echo "Please run this script ($0) in the root directory of ${expected_name}."
   exit 1
 fi
 
@@ -145,19 +150,19 @@ release_opts="-DskipTests=true -Prelease -Papache-release -Dgpg.keyname=${CODESI
   set +x
 
   # start draft
-  echo "atr release start ratis-thirdparty ${RATISVERSION}"
+  echo "atr release start ${atr_project} ${RATISVERSION}"
 
   # upload files
   for f in "${src_tar}"; do
     for ext in "" ".sha512" ".asc"; do
-      echo "atr upload ratis-thirdparty ${RATISVERSION} ${src_tar}${ext} ${src_tar_filename}${ext}"
+      echo "atr upload ${atr_project} ${RATISVERSION} ${src_tar}${ext} ${src_tar_filename}${ext}"
     done
   done
 
   # review checks
-  echo "atr check wait ratis-thirdparty ${RATISVERSION} --timeout 300"
-  echo "atr check status ratis-thirdparty ${RATISVERSION} --verbose"
-  echo "atr list ratis-thirdparty ${RATISVERSION}"
+  echo "atr check wait ${atr_project} ${RATISVERSION} --timeout 300"
+  echo "atr check status ${atr_project} ${RATISVERSION} --verbose"
+  echo "atr list ${atr_project} ${RATISVERSION}"
 }
 
 5-publish-git(){
@@ -167,8 +172,8 @@ release_opts="-DskipTests=true -Prelease -Papache-release -Dgpg.keyname=${CODESI
   fi
 
   cd "$projectdir"
-  git push git@github.com:apache/ratis-thirdparty.git HEAD:"release-${RATISVERSION}"
-  git push git@github.com:apache/ratis-thirdparty.git "${RATISVERSION}-${RC}"
+  git push git@github.com:apache/${git_repo}.git HEAD:"release-${RATISVERSION}"
+  git push git@github.com:apache/${git_repo}.git "${RATISVERSION}-${RC}"
 }
 
 6-publish-svn() {
@@ -177,9 +182,9 @@ release_opts="-DskipTests=true -Prelease -Papache-release -Dgpg.keyname=${CODESI
     exit 1
   fi
 
-  SVNDISTDIR=${SVNDISTDIR:-$projectdir/../svndist-ratis-thirdparty}
+  SVNDISTDIR="${SVNDISTDIR:-$projectdir/../svndist-${git_repo}}"
   if [[ ! -d "$SVNDISTDIR" ]]; then
-    svn co https://dist.apache.org/repos/dist/dev/ratis/thirdparty "$SVNDISTDIR"
+    svn co https://dist.apache.org/repos/dist/dev/${svn_dir} "$SVNDISTDIR"
   fi
 
   RCDIR="${SVNDISTDIR}/${RATISVERSION}/${RC}"
@@ -188,7 +193,7 @@ release_opts="-DskipTests=true -Prelease -Papache-release -Dgpg.keyname=${CODESI
   cp -v "${src_tar}" "${src_tar}.asc" "${src_tar}.sha512" "${RCDIR}"/
   cd "${SVNDISTDIR}"
   svn add "${RATISVERSION}" || svn add "${RATISVERSION}/${RC}"
-  svn commit -m "Propose Ratis Thirdparty release ${RATISVERSION}-${RC}"
+  svn commit -m "Propose ${projectname} release ${RATISVERSION}-${RC}"
 }
 
 7-draft-vote() {
@@ -200,20 +205,20 @@ release_opts="-DskipTests=true -Prelease -Papache-release -Dgpg.keyname=${CODESI
   fi
   cd "$projectdir"
   cat <<EOF
-Subject: [VOTE] Apache Ratis Thirdparty Release ${RATISVERSION} ${RC}
+Subject: [VOTE] ${projectname} Release ${RATISVERSION} ${RC}
 
 Hi Apache Ratis community,
 
-I am calling a vote for Apache Ratis Thirdparty Release ${RATISVERSION} ${RC}.
+I am calling a vote for ${projectname} Release ${RATISVERSION} ${RC}.
 
 The git tag to be voted upon:
-https://github.com/apache/ratis-thirdparty/tree/${RATISVERSION}-${RC}
+https://github.com/apache/${git_repo}/tree/${RATISVERSION}-${RC}
 
 The git commit hash:
 $(git rev-parse HEAD)
 
 Source tarball can be found at:
-https://dist.apache.org/repos/dist/dev/ratis/thirdparty/${RATISVERSION}/${RC}/
+https://dist.apache.org/repos/dist/dev/${svn_dir}/${RATISVERSION}/${RC}/
 
 The fingerprint of the PGP key the release artifacts are signed with:
 $(gpg --fingerprint "${CODESIGNINGKEY}" | grep -o '\w\{4\} \w\{4\} \w\{4\} \w\{4\} \w\{4\}  \w\{4\} \w\{4\} \w\{4\} \w\{4\} \w\{4\}')
