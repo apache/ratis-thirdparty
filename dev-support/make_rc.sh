@@ -22,7 +22,7 @@
 #
 # Presumes your settings.xml all set up so can sign artifacts published to mvn, etc.
 
-set -e -u
+set -e -u -o pipefail
 # Set mvn and mvnopts
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
 source "${DIR}/find_maven.sh"
@@ -63,16 +63,21 @@ if [[ -z "${CODESIGNINGKEY:-}" ]]; then
   exit 1
 fi
 
+git_repo=ratis-thirdparty
+atr_project=ratis-thirdparty
+expected_name="Apache Ratis Thirdparty"
+svn_dir=ratis/thirdparty
+
 # Check project name
 projectname=$(mvnGet project.name)
-if [ "${projectname}" = "Apache Ratis Thirdparty" ]; then
+if [[ "${projectname}" == "${expected_name}" ]]; then
   echo
   echo "Prepare release artifacts for $projectname ${RATISVERSION}-${RC}"
   echo
 else
   echo "Unexpected project name \"${projectname}\"."
   echo
-  echo "Please run this script ($0) in the root directory of Apache Ratis Thirdparty."
+  echo "Please run this script ($0) in the root directory of ${expected_name}."
   exit 1
 fi
 
@@ -84,22 +89,23 @@ echo "Project dir: ${projectdir}"
 # Set repodir
 repodir=${MVN_REPO_DIR:-${projectdir}/../$(basename "${projectdir}").repository}
 mkdir -p "${repodir}"
-repodir=`cd ${repodir} > /dev/null; pwd`
+repodir=$(cd ${repodir} > /dev/null && pwd -P)
 echo "Repo dir: ${repodir}"
 
-SVNDISTDIR=${SVNDISTDIR:-$projectdir/../svndist-ratis-thirdparty}
-if [ ! -d "$SVNDISTDIR" ]; then
-  svn co https://dist.apache.org/repos/dist/dev/ratis/thirdparty "$SVNDISTDIR"
-fi
+WORKINGDIR="${projectdir}/../$(basename "${projectdir}").${RATISVERSION}-${RC}"
+mkdir -p "$WORKINGDIR"
+WORKINGDIR=$(cd ${WORKINGDIR} > /dev/null && pwd -P)
 
 artifactid=$(mvnGet project.artifactId)
-src_tar="${projectdir}/target/${artifactid}-${RATISVERSION}-src.tar.gz"
-
-WORKINGDIR="${projectdir}/../$(basename "${projectdir}").${RATISVERSION}-${RC}"
+src_tar_prefix="${artifactid}-${RATISVERSION}/"
+src_tar_filename="${artifactid}-${RATISVERSION}-src.tar.gz"
+src_tar="${WORKINGDIR}/${src_tar_filename}"
 
 mvnFun() {
   MAVEN_OPTS="${mvnopts}" ${MVN} -Dmaven.repo.local="${repodir}" "$@"
 }
+
+release_opts="-DskipTests=true -Prelease -Papache-release -Dgpg.keyname=${CODESIGNINGKEY}"
 
 1-prepare-src() {
   cd "$projectdir"
@@ -114,55 +120,80 @@ mvnFun() {
 
   git clean -fdx
 
-  mvnFun clean install -DskipTests=true -Prelease -Papache-release -Dgpg.keyname="${CODESIGNINGKEY}"
+  mvnFun ${release_opts} clean install
 
   # Generate source tar.gz into archive
-  git archive --format=tar.gz --output="${src_tar}" --prefix="${artifactid}-${RATISVERSION}/" HEAD
+  git archive --format=tar.gz --output="${src_tar}" --prefix="${src_tar_prefix}" HEAD
+
+  for i in "${src_tar}"; do
+    gpg -u "${CODESIGNINGKEY}" --armor --output "${i}.asc" --detach-sig "${i}"
+    shasum -a 512 "${i}" > "${i}.sha512"
+  done
 }
 
 2-verify-bin() {
-  rm -rf "$WORKINGDIR"
-  mkdir -p "$WORKINGDIR"
-  echo "Extracting source tarball to $(pwd)"
-  cd "$WORKINGDIR"
-  tar zvxf "${src_tar}"
-  cd "${artifactid}-${RATISVERSION}"
-
-  mvnFun clean verify -DskipTests=true -Prelease -Papache-release -Dgpg.keyname="${CODESIGNINGKEY}" "$@"
+  tar zvxf "${src_tar}" -C "$WORKINGDIR"
+  pushd "${WORKINGDIR}/${src_tar_prefix}"
+  mvnFun ${release_opts} clean verify "$@"
+  popd
 }
 
 3-publish-mvn() {
   cd "$projectdir"
-  mvnFun verify artifact:compare deploy:deploy -DdeployAtEnd=true -DskipTests=true -Prelease -Papache-release -Dgpg.keyname="${CODESIGNINGKEY}" "$@"
+  mvnFun ${release_opts} clean verify artifact:compare deploy:deploy -DdeployAtEnd=true "$@"
 }
 
-4-assembly() {
-  cd "$SVNDISTDIR"
-  RCDIR="${SVNDISTDIR}/${RATISVERSION}/${RC}"
-  mkdir -p "$RCDIR"
-  cd "$RCDIR"
-  cp -v "${src_tar}" ./
-  for i in *.tar.gz; do
-    gpg -u "${CODESIGNINGKEY}" --armor --output "${i}.asc" --detach-sig "${i}"
-    gpg --print-md SHA512 "${i}" > "${i}.sha512"
-    gpg --print-mds "${i}" > "${i}.mds"
+4-atr-steps() {
+  # this does not perform any steps, only shows them
+  # see https://releases.apache.org/docs/client-guide for usage instructions
+
+  set +x
+
+  # start draft
+  echo "atr release start ${atr_project} ${RATISVERSION}"
+
+  # upload files
+  for f in "${src_tar}"; do
+    for ext in "" ".sha512" ".asc"; do
+      echo "atr upload ${atr_project} ${RATISVERSION} ${src_tar}${ext} ${src_tar_filename}${ext}"
+    done
   done
-  cd "$SVNDISTDIR"
-  # skip svn add in CI
-  if [[ -z "${CI:-}" ]]; then
-    svn add "${RATISVERSION}" || svn add "${RATISVERSION}/${RC}"
-  fi
+
+  # review checks
+  echo "atr check wait ${atr_project} ${RATISVERSION} --timeout 300"
+  echo "atr check status ${atr_project} ${RATISVERSION} --verbose"
+  echo "atr list ${atr_project} ${RATISVERSION}"
 }
 
 5-publish-git(){
+  if [[ -n "${CI:-}" ]]; then
+    echo "Error: publish step should not be run in CI" >&2
+    exit 1
+  fi
+
   cd "$projectdir"
-  git push git@github.com:apache/ratis-thirdparty.git HEAD:"release-${RATISVERSION}"
-  git push git@github.com:apache/ratis-thirdparty.git "${RATISVERSION}-${RC}"
+  git push git@github.com:apache/${git_repo}.git HEAD:"release-${RATISVERSION}"
+  git push git@github.com:apache/${git_repo}.git "${RATISVERSION}-${RC}"
 }
 
 6-publish-svn() {
+  if [[ -n "${CI:-}" ]]; then
+    echo "Error: publish step should not be run in CI" >&2
+    exit 1
+  fi
+
+  SVNDISTDIR="${SVNDISTDIR:-$projectdir/../svndist-${git_repo}}"
+  if [[ ! -d "$SVNDISTDIR" ]]; then
+    svn co https://dist.apache.org/repos/dist/dev/${svn_dir} "$SVNDISTDIR"
+  fi
+
+  RCDIR="${SVNDISTDIR}/${RATISVERSION}/${RC}"
+  mkdir -p "$RCDIR"
+  cd "${WORKINGDIR}"
+  cp -v "${src_tar}" "${src_tar}.asc" "${src_tar}.sha512" "${RCDIR}"/
   cd "${SVNDISTDIR}"
-  svn commit -m "Propose Ratis Thirdparty release ${RATISVERSION}-${RC}"
+  svn add "${RATISVERSION}" || svn add "${RATISVERSION}/${RC}"
+  svn commit -m "Propose ${projectname} release ${RATISVERSION}-${RC}"
 }
 
 7-draft-vote() {
@@ -174,20 +205,20 @@ mvnFun() {
   fi
   cd "$projectdir"
   cat <<EOF
-Subject: [VOTE] Apache Ratis Thirdparty Release ${RATISVERSION} ${RC}
+Subject: [VOTE] ${projectname} Release ${RATISVERSION} ${RC}
 
 Hi Apache Ratis community,
 
-I am calling a vote for Apache Ratis Thirdparty Release ${RATISVERSION} ${RC}.
+I am calling a vote for ${projectname} Release ${RATISVERSION} ${RC}.
 
 The git tag to be voted upon:
-https://github.com/apache/ratis-thirdparty/tree/${RATISVERSION}-${RC}
+https://github.com/apache/${git_repo}/tree/${RATISVERSION}-${RC}
 
 The git commit hash:
 $(git rev-parse HEAD)
 
 Source tarball can be found at:
-https://dist.apache.org/repos/dist/dev/ratis/thirdparty/${RATISVERSION}/${RC}/
+https://dist.apache.org/repos/dist/dev/${svn_dir}/${RATISVERSION}/${RC}/
 
 The fingerprint of the PGP key the release artifacts are signed with:
 $(gpg --fingerprint "${CODESIGNINGKEY}" | grep -o '\w\{4\} \w\{4\} \w\{4\} \w\{4\} \w\{4\}  \w\{4\} \w\{4\} \w\{4\} \w\{4\} \w\{4\}')
@@ -215,20 +246,25 @@ Please choose from available phases (eg. make_rc.sh 1-prepare-src):
 
    1-prepare-src:  This is the first step. It modifies the mvn version, creates the git tag and
                    builds the project to create the source artifacts.
+                   It also creates the signatures/checksum files.
                    IT INCLUDES A GIT RESET + CLEAN. ALL LOCAL CHANGES WILL BE LOST!
+                   The source artifact is copied to $WORKINGDIR.
 
-   2-verify-bin:   The source artifact is copied to $WORKINGDIR and the project built from source.
+   2-verify-bin:   The source artifact is extracted and built from scratch in $WORKINGDIR.
                    This is an additional check as the the released source artifact should be enough to build the whole project.
 
    3-publish-mvn:  Performs the final build, and uploads the artifacts to the maven staging repository
 
-   4-assembly:     This step copies all the required artifacts to the svn directory ($SVNDISTDIR) and creates the signatures/checksum files.
+   4-atr-steps:    Print commands to run for drafting the release in ATR and uploading files.
 
    5-publish-git:  Only do it if everything is fine. It pushes the rc tag and release branch to the repository.
 
-   6-publish-svn:  Uploads the artifacts to the apache dev staging area.
+   6-publish-svn:  This step copies all required artifacts to the svn directory, and
+                   uploads the artifacts to the apache dev staging area.
+                   Not needed when using ATR and uploading artifacts in some other way.
 
    7-draft-vote:   Prints draft vote email.  Requires argument: staging Maven repository ID (e.g. orgapacheratis-1179).
+                   Not needed when using ATR, which can draft and send the email.
 
 The next steps of the release process are not scripted:
 
