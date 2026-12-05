@@ -27,6 +27,13 @@ on:
 permissions: { }
 
 jobs:
+  rat:
+    uses: $/.github/workflows/reusable-check.yaml
+    with:
+      script: rat
+    secrets:
+      DEVELOCITY_ACCESS_KEY: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
+
   build:
     uses: $/.github/workflows/reusable-check.yaml
     with:
