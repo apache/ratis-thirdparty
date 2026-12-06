@@ -67,6 +67,7 @@ git_repo=ratis-thirdparty
 atr_project=ratis-thirdparty
 expected_name="Apache Ratis Thirdparty"
 svn_dir=ratis/thirdparty
+git_tag_prefix=""
 
 # Check project name
 projectname=$(mvnGet project.name)
@@ -95,6 +96,7 @@ echo "Repo dir: ${repodir}"
 WORKINGDIR="${projectdir}/../$(basename "${projectdir}").${RATISVERSION}-${RC}"
 mkdir -p "$WORKINGDIR"
 WORKINGDIR=$(cd ${WORKINGDIR} > /dev/null && pwd -P)
+echo "Archive dir: ${WORKINGDIR}"
 
 artifactid=$(mvnGet project.artifactId)
 src_tar_prefix="${artifactid}-${RATISVERSION}/"
@@ -115,8 +117,8 @@ release_opts="-DskipTests=true -Prelease -Papache-release -Dgpg.keyname=${CODESI
   git commit -a -m "[RELEASE] Update version to $RATISVERSION" || echo "<version> up to date, nothing to commit"
 
   git config user.signingkey "${CODESIGNINGKEY}"
-  git tag -s -m "Release $RATISVERSION $RC" "${RATISVERSION}-${RC}"
-  git reset --hard "${RATISVERSION}-${RC}"
+  git tag -s -m "Release $RATISVERSION $RC" "${git_tag_prefix}${RATISVERSION}${RC}"
+  git reset --hard "${git_tag_prefix}${RATISVERSION}${RC}"
 
   git clean -fdx
 
@@ -155,7 +157,7 @@ release_opts="-DskipTests=true -Prelease -Papache-release -Dgpg.keyname=${CODESI
   # upload files
   for f in "${src_tar}"; do
     for ext in "" ".sha512" ".asc"; do
-      echo "atr upload ${atr_project} ${RATISVERSION} ${src_tar}${ext} ${src_tar_filename}${ext}"
+      echo "atr upload ${atr_project} ${RATISVERSION} ${f}${ext} ${WORKINGDIR}/${f}${ext}"
     done
   done
 
@@ -173,7 +175,7 @@ release_opts="-DskipTests=true -Prelease -Papache-release -Dgpg.keyname=${CODESI
 
   cd "$projectdir"
   git push git@github.com:apache/${git_repo}.git HEAD:"release-${RATISVERSION}"
-  git push git@github.com:apache/${git_repo}.git "${RATISVERSION}-${RC}"
+  git push git@github.com:apache/${git_repo}.git "${git_tag_prefix}${RATISVERSION}-${RC}"
 }
 
 6-publish-svn() {
@@ -189,7 +191,6 @@ release_opts="-DskipTests=true -Prelease -Papache-release -Dgpg.keyname=${CODESI
 
   RCDIR="${SVNDISTDIR}/${RATISVERSION}/${RC}"
   mkdir -p "$RCDIR"
-  cd "${WORKINGDIR}"
   cp -v "${src_tar}" "${src_tar}.asc" "${src_tar}.sha512" "${RCDIR}"/
   cd "${SVNDISTDIR}"
   svn add "${RATISVERSION}" || svn add "${RATISVERSION}/${RC}"
@@ -212,7 +213,7 @@ Hi Apache Ratis community,
 I am calling a vote for ${projectname} Release ${RATISVERSION} ${RC}.
 
 The git tag to be voted upon:
-https://github.com/apache/${git_repo}/tree/${RATISVERSION}-${RC}
+https://github.com/apache/${git_repo}/tree/${git_tag_prefix}${RATISVERSION}-${RC}
 
 The git commit hash:
 $(git rev-parse HEAD)
@@ -248,12 +249,14 @@ Please choose from available phases (eg. make_rc.sh 1-prepare-src):
                    builds the project to create the source artifacts.
                    It also creates the signatures/checksum files.
                    IT INCLUDES A GIT RESET + CLEAN. ALL LOCAL CHANGES WILL BE LOST!
-                   The source artifact is copied to $WORKINGDIR.
+                   Artifacts are copied to $WORKINGDIR.
 
    2-verify-bin:   The source artifact is extracted and built from scratch in $WORKINGDIR.
                    This is an additional check as the the released source artifact should be enough to build the whole project.
 
-   3-publish-mvn:  Performs the final build, and uploads the artifacts to the maven staging repository
+   3-publish-mvn:  Performs the final build, and uploads the artifacts to the maven staging repository.
+                   For the first time, you can follow the instructions to setup your local environment at:
+                   https://infra.apache.org/publishing-maven-artifacts.html
 
    4-atr-steps:    Print commands to run for drafting the release in ATR and uploading files.
 
@@ -269,8 +272,9 @@ Please choose from available phases (eg. make_rc.sh 1-prepare-src):
 The next steps of the release process are not scripted:
 
    8. Close the staging maven repository at https://repository.apache.org/
+      Use your Apache credentials to login to this tool.
 
-   9. Send out the vote mail to the dev@ratis.a.o list
+   9. Send the vote mail to the dev@ratis.a.o list
 
    10. Summarize the vote after the given period.
 
@@ -278,15 +282,20 @@ The next steps of the release process are not scripted:
 
    12. Publish maven repository at https://repository.apache.org/
 
-   13. Update versions in Jira:
+   13. Add the git tag ${git_tag_prefix}${RATISVERSION} to the same commit as the final RC that passed the vote.
+       For example, if ${git_tag_prefix}${RATISVERSION}-${RC} passed the vote, tag ${git_tag_prefix}${RATISVERSION}
+       the commit referenced by ${git_tag_prefix}${RATISVERSION}-${RC}.
+       Make sure to push the tag to github.com/apache/${git_repo}
+
+   14. Update versions in Jira:
        - mark thirdparty-$RATISVERSION as released
        - create next patch version
        - also create next minor version if this is .0 release
        https://issues.apache.org/jira/plugins/servlet/project-config/RATIS/administer-versions
 
-   14. Add release information to report database: https://reporter.apache.org/addrelease.html?ratis
+   15. Add release information to report database: https://reporter.apache.org/addrelease.html?ratis
 
-   15. Update version in pom.xml to the next SNAPSHOT version
+   16. Update version in pom.xml to the next SNAPSHOT version
 
 
 
