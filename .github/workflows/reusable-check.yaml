@@ -76,6 +76,7 @@ on:
         required: false
 
 env:
+  JAVA_VERSION: 17
   MAVEN_ARGS: --batch-mode --show-version
   MAVEN_OPTS: -Daether.connector.http.connectionMaxTtl=25 -Daether.connector.http.retryHandler.count=5 -Daether.connector.http.retryHandler.intervalMax=30000
   SCRIPT: ${{ inputs.script }}
@@ -91,11 +92,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Restore Maven repo
-        uses: apache/infrastructure-actions/stash/restore@restore/v1
+      - name: Setup java ${{ inputs.java-version }}
+        if: ${{ inputs.java-version }}
+        uses: $/.github/actions/setup-java-with-cache
         with:
-          path: ~/.m2/repository
-          key: maven-repo
+          java-version: ${{ inputs.java-version }}
 
       - name: Download Maven repo
         id: download-maven-repo
@@ -105,13 +106,6 @@ jobs:
           name: ratis-repo
           path: |
             ~/.m2/repository/org/apache/ratis
-
-      - name: Setup java ${{ inputs.java-version }}
-        if: ${{ inputs.java-version }}
-        uses: actions/setup-java@v6
-        with:
-          distribution: 'temurin'
-          java-version: ${{ inputs.java-version }}
 
       - name: Execute tests
         run: |
@@ -145,15 +139,3 @@ jobs:
           path: |
             ~/.m2/repository/org/apache/ratis
           retention-days: 1
-
-      - name: Delete temporary build artifacts
-        if: always()
-        run: rm -rf ~/.m2/repository/org/apache/ratis
-
-      - name: Save Maven repo
-        if: ${{ inputs.script == 'build' && !cancelled() }}
-        uses: apache/infrastructure-actions/stash/save@save/v1
-        with:
-          path: ~/.m2/repository
-          key: maven-repo
-          retention-days: 90
