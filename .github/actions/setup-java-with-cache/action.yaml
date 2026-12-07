@@ -99,11 +99,12 @@ runs:
       if: steps.restore-wrapper.outputs.stash-hit != 'true'
       shell: bash
       run: |
-        MVNW_VERBOSE=true
+        export MVNW_VERBOSE=true
         for i in 1 2 3; do
-          ./mvnw --version && break
+          ./mvnw --version && exit 0
           sleep $(( 20 * i ))
         done
+        exit 1
 
     - name: Save Maven Wrapper
       if: steps.restore-wrapper.outputs.stash-hit != 'true'
@@ -119,6 +120,7 @@ runs:
       with:
         path: ~/.m2/repository
         key: ${{ steps.cache-key.outputs.value }}
+        lookup-only: ${{ inputs.only-exact-hit }}
 
     - name: Exact hit?
       id: exact-hit
