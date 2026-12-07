@@ -40,6 +40,8 @@ export CODESIGNINGKEY MVN_REPO_DIR RATISVERSION RC
 
 export MAVEN_ARGS="--batch-mode"
 
+dev-support/make_rc.sh # help
 dev-support/make_rc.sh 1-prepare-src
 dev-support/make_rc.sh 2-verify-bin
 dev-support/make_rc.sh 3-publish-mvn -DaltDeploymentRepository="local::file://${STAGING_REPO_DIR}"
+dev-support/make_rc.sh 4-atr-steps
