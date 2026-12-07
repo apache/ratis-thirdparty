@@ -104,7 +104,8 @@ runs:
           ./mvnw --version && exit 0
           sleep $(( 20 * i ))
         done
-        exit 1
+        # one more try
+        ./mvnw --version
 
     - name: Save Maven Wrapper
       if: steps.restore-wrapper.outputs.stash-hit != 'true'
