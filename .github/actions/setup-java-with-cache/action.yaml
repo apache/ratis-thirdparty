@@ -31,7 +31,7 @@ outputs:
   cache-hit:
     description: >
       Whether cache with exact key was restored (true) or not (false).
-    value: ${{ steps.exact-hit.outputs.value }}
+    value: ${{ steps.exact-cache.outputs.stash-hit == 'true' }}
 
   cache-key:
     description: >
@@ -42,7 +42,7 @@ outputs:
   restored:
     description: >
       Whether any cache was restored (true) or not (false).
-    value: ${{ steps.any-hit.outputs.value }}
+    value: ${{ steps.exact-cache.outputs.stash-hit == 'true' || steps.generic-cache.outputs.stash-hit == 'true' }}
 
 runs:
   using: composite
@@ -123,43 +123,12 @@ runs:
         key: ${{ steps.cache-key.outputs.value }}
         lookup-only: ${{ inputs.only-exact-hit }}
 
-    - name: Exact hit?
-      id: exact-hit
-      shell: bash
-      run: |
-        if [[ "$HIT" == "true" ]] || [[ -d ~/.m2/repository ]]; then
-          value="true"
-        else
-          value="false"
-        fi
-        echo "hit: $value"
-        echo "value=$value" >> "$GITHUB_OUTPUT"
-      env:
-        HIT: ${{ steps.exact-cache.outputs.stash-hit }}
-
     - name: Fallback to generic cache
       id: generic-cache
       if: >
-        steps.exact-hit.outputs.value != 'true'
+        steps.exact-cache.outputs.stash-hit != 'true'
         && inputs.only-exact-hit != 'true'
       uses: apache/infrastructure-actions/stash/restore@restore/v1
       with:
         path: ~/.m2/repository
         key: maven-repo
-
-    - name: Any hit?
-      id: any-hit
-      if: >
-        steps.exact-hit.outputs.value != 'true'
-        && inputs.only-exact-hit != 'true'
-      shell: bash
-      run: |
-        if [[ "$HIT" == "true" ]] || [[ -d ~/.m2/repository ]]; then
-          value="true"
-        else
-          value="false"
-        fi
-        echo "hit: $value"
-        echo "value=$value" >> "$GITHUB_OUTPUT"
-      env:
-        HIT: ${{ steps.exact-hit.outputs.value }}
