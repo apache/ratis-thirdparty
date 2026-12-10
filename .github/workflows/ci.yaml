@@ -31,7 +31,9 @@ on:
       - '**.txt'
       # ignore .github except this workflow and the ones used transitively
       - '.github/**'
+      - '!.github/actions/setup-java-with-cache/**'
       - '!.github/workflows/ci.yaml'
+      - '!.github/workflows/populate-cache.yaml'
       - '!.github/workflows/reusable-check.yaml'
       - '!.github/workflows/reusable-ci.yaml'
   pull_request:
@@ -45,6 +47,7 @@ on:
       - '**.txt'
       # ignore .github except this workflow and the ones used transitively
       - '.github/**'
+      - '!.github/actions/setup-java-with-cache/**'
       - '!.github/workflows/ci.yaml'
       - '!.github/workflows/reusable-check.yaml'
       - '!.github/workflows/reusable-ci.yaml'
@@ -56,10 +59,21 @@ concurrency:
 permissions: { }
 
 jobs:
+  cache:
+    uses: $/.github/workflows/populate-cache.yaml
+    if: github.event_name != 'pull_request'
+
   CI:
-    if: github.event_name == 'pull_request'
-      || github.repository == 'apache/ratis-thirdparty'
-      || github.ref_name != 'master'
+    needs:
+      - cache
+    # even if cache is skipped or fails
+    if: |
+      !cancelled() &&
+      (
+        github.event_name == 'pull_request'
+        || github.repository_owner == 'apache'
+        || github.ref_name != 'master'
+      )
     uses: $/.github/workflows/reusable-ci.yaml
     secrets:
       DEVELOCITY_ACCESS_KEY: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
