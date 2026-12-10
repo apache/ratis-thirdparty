@@ -22,7 +22,7 @@ DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
 cd "$DIR/../.." || exit 1
 
 # fetch plugins, even if not part of normal build
-./mvnw --batch-mode --show-version dependency:resolve-plugins versions:help "$@"
+./mvnw --batch-mode --show-version -Dsilent=true dependency:resolve-plugins versions:help "$@"
 
 # partial build
 ./mvnw --batch-mode --show-version clean verify \
