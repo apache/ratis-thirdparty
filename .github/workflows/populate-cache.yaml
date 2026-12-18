@@ -47,19 +47,19 @@ jobs:
         id: restore-cache
         uses: $/.github/actions/setup-java-with-cache
         with:
-          only-exact-hit: true
+          only-exact-hit: ${{ github.ref_name == 'master' || github.event_name == 'workflow_dispatch' }}
 
       - name: Fetch dependencies
-        if: steps.restore-cache.outputs.cache-hit != 'true'
+        if: steps.restore-cache.outputs.restored != 'true'
         run: |
           dev-support/ci/populate-cache.sh -T 1C
 
       - name: Delete own jars from repo
-        if: steps.restore-cache.outputs.cache-hit != 'true'
+        if: steps.restore-cache.outputs.restored != 'true'
         run: rm -fr ~/.m2/repository/org/apache/ratis
 
       - name: Save cache for Maven dependencies
-        if: steps.restore-cache.outputs.cache-hit != 'true'
+        if: steps.restore-cache.outputs.restored != 'true'
         uses: apache/infrastructure-actions/stash/save@save/v1
         with:
           path: ~/.m2/repository
@@ -67,7 +67,7 @@ jobs:
           retention-days: 90
 
       - name: Save cache with generic name
-        if: steps.restore-cache.outputs.cache-hit != 'true' && github.ref_name == 'master'
+        if: steps.restore-cache.outputs.restored != 'true' && github.ref_name == 'master'
         uses: apache/infrastructure-actions/stash/save@save/v1
         with:
           path: ~/.m2/repository

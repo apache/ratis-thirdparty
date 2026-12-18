@@ -104,7 +104,7 @@ runs:
         ./mvnw --version
 
     - name: Save Maven Wrapper
-      if: steps.restore-wrapper.outputs.stash-hit != 'true'
+      if: steps.restore-wrapper.outputs.stash-hit != 'true' && inputs.only-exact-hit == 'true'
       uses: apache/infrastructure-actions/stash/save@save/v1
       with:
         path: ~/.m2/wrapper
