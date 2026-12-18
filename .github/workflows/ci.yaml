@@ -33,7 +33,6 @@ on:
       - '.github/**'
       - '!.github/actions/setup-java-with-cache/**'
       - '!.github/workflows/ci.yaml'
-      - '!.github/workflows/populate-cache.yaml'
       - '!.github/workflows/reusable-check.yaml'
       - '!.github/workflows/reusable-ci.yaml'
   pull_request:
@@ -61,19 +60,13 @@ permissions: { }
 jobs:
   cache:
     uses: $/.github/workflows/populate-cache.yaml
-    if: github.event_name != 'pull_request'
 
   CI:
     needs:
       - cache
-    # even if cache is skipped or fails
-    if: |
-      !cancelled() &&
-      (
-        github.event_name == 'pull_request'
-        || github.repository_owner == 'apache'
-        || github.ref_name != 'master'
-      )
+    if: github.event_name == 'pull_request'
+      || github.repository_owner == 'apache'
+      || github.ref_name != 'master'
     uses: $/.github/workflows/reusable-ci.yaml
     secrets:
       DEVELOCITY_ACCESS_KEY: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
