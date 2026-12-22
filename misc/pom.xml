@@ -58,6 +58,10 @@
       <artifactId>guava</artifactId>
     </dependency>
     <dependency>
+      <groupId>com.github.ben-manes.caffeine</groupId>
+      <artifactId>caffeine</artifactId>
+    </dependency>
+    <dependency>
       <groupId>io.netty</groupId>
       <artifactId>netty-transport-native-epoll</artifactId>
       <classifier>linux-aarch_64</classifier>
@@ -133,6 +137,10 @@
               <dependencyReducedPomLocation>${project.build.directory}/dependency-reduced-pom.xml</dependencyReducedPomLocation>
               <relocations>
                 <relocation>
+                  <pattern>com.github.benmanes.caffeine</pattern>
+                  <shadedPattern>${ratis.thirdparty.shaded.prefix}.com.github.benmanes.caffeine</shadedPattern>
+                </relocation>
+                <relocation>
                   <pattern>com.google.cloud.audit</pattern>
                   <shadedPattern>${ratis.thirdparty.shaded.prefix}.com.google.cloud.audit</shadedPattern>
                 </relocation>
@@ -197,6 +205,16 @@
               <filters>
                 <!-- Drop per-dependency metadata which overlaps across jars and is meaningless after shading.
                      Not using *:* so that the MANIFEST/LICENSE/NOTICE of this project are kept. -->
+                <filter>
+                  <artifact>com.github.ben-manes.caffeine:caffeine</artifact>
+                  <excludes>
+                    <!-- Apache License 2.0, same as META-INF/LICENSE of this project -->
+                    <exclude>META-INF/LICENSE</exclude>
+                    <exclude>META-INF/MANIFEST.MF</exclude>
+                    <!-- The Jandex index refers to the original, unrelocated class names. -->
+                    <exclude>META-INF/jandex.idx</exclude>
+                  </excludes>
+                </filter>
                 <filter>
                   <artifact>com.google.android:*</artifact>
                   <excludes>
@@ -269,6 +287,14 @@
                   <excludes>
                     <exclude>META-INF/MANIFEST.MF</exclude>
                     <exclude>META-INF/maven/**</exclude>
+                  </excludes>
+                </filter>
+                <filter>
+                  <artifact>org.checkerframework:checker-qual</artifact>
+                  <excludes>
+                    <!-- The Checker Framework license is included in META-INF/LICENSE. -->
+                    <exclude>META-INF/LICENSE.txt</exclude>
+                    <exclude>META-INF/MANIFEST.MF</exclude>
                   </excludes>
                 </filter>
                 <filter>
