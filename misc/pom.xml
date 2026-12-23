@@ -188,10 +188,6 @@
                   <pattern>afu</pattern>
                   <shadedPattern>${ratis.thirdparty.shaded.prefix}.afu</shadedPattern>
                 </relocation>
-                <relocation>
-                  <pattern>org.checkerframework</pattern>
-                  <shadedPattern>${ratis.thirdparty.shaded.prefix}.org.checkerframework</shadedPattern>
-                </relocation>
 
                 <relocation>
                   <pattern>com.codahale.metrics</pattern>
@@ -290,14 +286,6 @@
                   </excludes>
                 </filter>
                 <filter>
-                  <artifact>org.checkerframework:checker-qual</artifact>
-                  <excludes>
-                    <!-- The Checker Framework license is included in META-INF/LICENSE. -->
-                    <exclude>META-INF/LICENSE.txt</exclude>
-                    <exclude>META-INF/MANIFEST.MF</exclude>
-                  </excludes>
-                </filter>
-                <filter>
                   <artifact>org.jspecify:*</artifact>
                   <excludes>
                     <exclude>META-INF/MANIFEST.MF</exclude>
@@ -381,6 +369,8 @@
                   <exclude>com.google.guava:listenablefuture</exclude>
                   <exclude>com.google.errorprone:error_prone_annotations</exclude>
                   <exclude>com.google.j2objc:j2objc-annotations</exclude>
+                  <!-- Transitive dependency from Caffeine -->
+                  <exclude>org.checkerframework:checker-qual</exclude>
                   <!-- Transitive stuff we don't need from netty -->
                   <exclude>io.netty:netty-codec-socks</exclude>
                   <exclude>io.netty:netty-handler-proxy</exclude>
