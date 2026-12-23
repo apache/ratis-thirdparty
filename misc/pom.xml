@@ -185,11 +185,6 @@
                   <shadedPattern>${ratis.thirdparty.shaded.prefix}.com.google.gson</shadedPattern>
                 </relocation>
                 <relocation>
-                  <pattern>afu</pattern>
-                  <shadedPattern>${ratis.thirdparty.shaded.prefix}.afu</shadedPattern>
-                </relocation>
-
-                <relocation>
                   <pattern>com.codahale.metrics</pattern>
                   <shadedPattern>${ratis.thirdparty.shaded.prefix}.com.codahale.metrics</shadedPattern>
                 </relocation>
